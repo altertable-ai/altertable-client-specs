@@ -32,7 +32,7 @@ Follow these phases in order.
 
 1. Generate or define request/response models from OpenAPI.
 2. Preserve enums and nullable semantics:
-   - `ComputeSize`: `XS | S | M | L | XL | 2XL | 3XL | 4XL | AUTO`
+   - `ComputeSize`: `XS | S | M | L | XL | 2XL | 3XL | AUTO` (`4XL` is deprecated; the server runs it as `3XL`)
    - `UploadMode`: `create | append | create_append | overwrite`
    - `AppendErrorCode`: `invalid-data | incompatible-schema`
    - `TaskStatus`: `pending | completed`
@@ -357,8 +357,9 @@ CI should always run lint + typecheck + unit + integration tests (mock-backed). 
     `sanitize`, `limit`, `offset`, `timezone`, `ephemeral`, `format`, `params`,
     `requested_by`, `query_id`, `cache`
     - `compute_size` is a `ComputeSize` (`XS`, `S`, `M`, `L`, `XL`, `2XL`,
-      `3XL`, `4XL`, or `AUTO` to infer it). `AUTO` cannot be combined with an
-      explicit `session_id`.
+      `3XL`, or `AUTO` to infer it). `AUTO` cannot be combined with an
+      explicit `session_id`. `3XL` is the largest size, with 128 threads; the
+      server still accepts the deprecated `4XL` and runs it as `3XL`.
     - `dialect` is the source SQL dialect to transpile before execution; when
       omitted, the server uses DuckDB.
     - `format` selects the response representation: `default`, `csv`,
