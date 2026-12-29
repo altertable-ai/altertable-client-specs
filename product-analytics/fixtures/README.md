@@ -6,8 +6,8 @@ These JSON files define the canonical expected output for standard SDK operation
 
 1.  **Load the Fixture:** Parse the JSON file in your test suite.
 2.  **Execute:** Call your SDK method using the `input` parameters.
-3.  **Mock Context:** Ensure your test environment uses the fixed values (e.g., `timestamp`, `anonymous_id`, `$lib_version`) shown in the `output` to match the fixture.
-4.  **Assert:** Compare the serialized JSON payload of your SDK's request against the `output.payload`.
+3.  **Mock Context:** Ensure your test environment uses the fixed values (e.g., `timestamp`, `insert_id`, `anonymous_id`, `$lib_version`) shown in the `output` to match the fixture.
+4.  **Assert:** Compare the serialized JSON payload of your SDK's request against the `output.payload`. If your tests cannot fix the generated `insert_id`, assert that it is a UUID and compare the remaining fields.
 
 For batch-flush fixtures, assert the sequence of endpoint requests, each request's payload count, and the combined payload order.
 

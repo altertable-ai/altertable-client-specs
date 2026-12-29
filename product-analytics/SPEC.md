@@ -60,7 +60,7 @@ The phases below describe product-mode defaults. Audience mode applies the follo
 
 ### Audience request contract
 
-Use an environment-bound Product Analytics API key. Send only `POST /track` records with `mode: "audience"`, `event`, `timestamp`, and `properties`. Do not send top-level `distinct_id`, `anonymous_id`, `device_id`, `session_id`, or `environment`, including null or shared placeholder identifiers.
+Use an environment-bound Product Analytics API key. Send only `POST /track` records with `mode: "audience"`, `event`, `timestamp`, and `properties`. Do not send top-level `distinct_id`, `anonymous_id`, `device_id`, `session_id`, `insert_id`, or `environment`, including null or shared placeholder identifiers.
 
 Ignore `identify`, `alias`, and existing trait-update calls before validating supplied identity values. They must not change state or issue network requests. Retain idiomatic diagnostic behavior without reporting a successful identity request.
 
@@ -97,6 +97,22 @@ Keep accepting existing `environment` parameters, options, and payload members s
 Do not generate a top-level `environment` field. Strip it at the final serialization boundary for every track, identify, and alias request, including raw batches, restored queue records, and records returned by caller hooks. Preserve nested business properties or traits named `environment`, and do not mutate caller-owned dictionaries.
 
 Callers must replace an unbound legacy API key with an environment-bound Product Analytics key before upgrading. Legacy keys require an explicit payload environment on the current backend and cannot deliver through SDKs that omit it. Remove the deprecated option after migrating the key; use separate bound keys for separate environments. For key-scoped stores, a replacement key must not inherit the old key's identity or queue. Callers replacing an unbound key should flush pending events with the previous SDK before upgrading, since the new SDK cannot deliver using that old key. Existing option values may still be needed once to locate old persisted data, as described below.
+
+## Retry deduplication
+
+**All tiers, product mode.** Send a top-level `insert_id` string on every `track`, `identify`, and `alias` record, so that the API can drop repeats of a record it already stored.
+
+- **One ID per call.** Generate a random UUID when the record is created, before it is first queued or sent. Two separate calls get different IDs even when their contents are equal. This includes calls the SDK makes itself, such as page views and trait updates.
+- **Same ID on every send.** Reuse it for retries, for a flush on page unload or app backgrounding followed by normal delivery, and after a restart. Persist it with the queued record. If a restored record has no `insert_id`, assign one and persist it before sending.
+- **Whole batches are safe to resend.** When a batch fails, some of its records may already be stored. Resend every record that is still queued with its original ID.
+
+The API drops a repeated `insert_id` for 7 days after it first stores it, separately for each environment and endpoint. A dropped repeat still returns `200`, so treat it as delivered. The API does not detect repeats sent after that window.
+
+**Server tier**: accept an optional `insert_id` on each method and in raw batch records, so that callers can use an ID from their own job or message queue. Pass it through unchanged. Generate one when it is missing or empty, without mutating caller-owned dictionaries. The API rejects a request that contains an ID longer than 128 characters with `insert-id-too-long`. Surface that as a normal API error; do not truncate the ID, because two truncated IDs could match.
+
+**Web and mobile tiers**: the SDK owns the ID. Do not expose an option for it.
+
+**Audience mode**: do not send `insert_id`; the [audience request contract](#audience-request-contract) does not include it.
 
 ## Requirements
 
@@ -275,6 +291,7 @@ When `autoCapture: true`:
 - `anonymous_id` — pass when forwarding client-side identity context
 - `device_id` — pass when forwarding client-side identity context
 - `timestamp` — ISO 8601 string or Unix epoch integer (seconds); defaults to current time
+- `insert_id` — stable ID for this call, see [Retry deduplication](#retry-deduplication); defaults to a generated UUID
 
 - `POST /track`
 - Attach context: `device_id`, `distinct_id`, `anonymous_id`, `session_id`, `timestamp`.
@@ -299,6 +316,7 @@ When `autoCapture: true`:
 - `anonymous_id` — pass when forwarding client-side identity context
 - `device_id` — pass when forwarding client-side identity context
 - `timestamp` — ISO 8601 string or Unix epoch integer (seconds); defaults to current time
+- `insert_id` — stable ID for this call, see [Retry deduplication](#retry-deduplication); defaults to a generated UUID
 
 - `POST /identify`
 - Transition identity state (web/mobile) or pass IDs explicitly (server).
@@ -319,6 +337,7 @@ When `autoCapture: true`:
 `options` (server, all optional, use named/keyword arguments):
 
 - `timestamp` — ISO 8601 string or Unix epoch integer (seconds); defaults to current time
+- `insert_id` — stable ID for this call, see [Retry deduplication](#retry-deduplication); defaults to a generated UUID
 
 - `POST /alias`
 - Links `distinct_id` → `new_user_id`.
@@ -356,6 +375,7 @@ All endpoints accept JSON. Web tier sends the API key as a query param; server t
 ```json
 {
   "timestamp": "2025-06-15T14:30:00.000Z",
+  "insert_id": "3f2b8c1e-9d47-4a60-8e15-7c0d2a6b9f34",
   "event": "checkout_completed",
   "device_id": "device-550e8400-e29b-41d4-a716-446655440000",
   "distinct_id": "user-42",
@@ -377,6 +397,7 @@ No `session_id` in the payload.
 ```json
 {
   "timestamp": "2025-06-15T14:30:00.000Z",
+  "insert_id": "3f2b8c1e-9d47-4a60-8e15-7c0d2a6b9f34",
   "device_id": "device-550e8400-e29b-41d4-a716-446655440000",
   "distinct_id": "user-42",
   "anonymous_id": "anonymous-7c9e6679-7425-40de-944b-e07fc1f90ae7",
@@ -391,6 +412,7 @@ No `session_id` in the payload.
 ```json
 {
   "timestamp": "2025-06-15T14:30:00.000Z",
+  "insert_id": "3f2b8c1e-9d47-4a60-8e15-7c0d2a6b9f34",
   "device_id": "device-550e8400-e29b-41d4-a716-446655440000",
   "distinct_id": "anonymous-7c9e6679-7425-40de-944b-e07fc1f90ae7",
   "anonymous_id": null,
@@ -472,6 +494,7 @@ Furthermore, verify serialized request payloads against the shared JSON fixtures
 - Request construction and URL encoding
 - Error handling and `onError` callback
 - Queue overflow behavior
+- `insert_id` stability across retries
 
 #### Integration tests — run against `ghcr.io/altertable-ai/altertable-mock:latest`
 
@@ -541,6 +564,7 @@ For mobile SDKs, this should be a simple SwiftUI (iOS) or Jetpack Compose (Andro
 
 - [ ] `track`, `identify`, `alias` endpoints implemented
 - [ ] Identity model (anonymous → identified → alias → reset) correct per tier
+- [ ] Every product record carries an `insert_id` that stays the same across retries and restarts
 - [ ] Session management works with TTL renewal (web/mobile)
 - [ ] Storage persistence with fallback chain (web/mobile)
 - [ ] Tracking consent state machine (web/mobile)

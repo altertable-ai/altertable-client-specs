@@ -7,7 +7,8 @@
     "properties": {
       "environment": "business-value"
     },
-    "timestamp": "2023-01-01T12:00:00.000Z"
+    "timestamp": "2023-01-01T12:00:00.000Z",
+    "insert_id": "3f2b8c1e-9d47-4a60-8e15-7c0d2a6b9f34"
   },
   "output": {
     "payload": {
@@ -16,7 +17,8 @@
       "properties": {
         "environment": "business-value"
       },
-      "timestamp": "2023-01-01T12:00:00.000Z"
+      "timestamp": "2023-01-01T12:00:00.000Z",
+      "insert_id": "3f2b8c1e-9d47-4a60-8e15-7c0d2a6b9f34"
     }
   }
 }

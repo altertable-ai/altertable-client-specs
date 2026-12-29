@@ -13,6 +13,7 @@
       "anonymous_id": "legacy-anonymous",
       "device_id": "legacy-device",
       "session_id": "legacy-session",
+      "insert_id": "legacy-insert-id",
       "environment": "ignored",
       "properties": {
         "$lib": "fixture-client",
