@@ -103,7 +103,7 @@ Callers must replace an unbound legacy API key with an environment-bound Product
 **All tiers, product mode.** Send a top-level `insert_id` string on every `track`, `identify`, and `alias` record, so that the API can drop repeats of a record it already stored.
 
 - **One ID per call.** Generate a random UUID when the record is created, before it is first queued or sent. Two separate calls get different IDs even when their contents are equal. This includes calls the SDK makes itself, such as page views and trait updates.
-- **Same ID on every send.** Reuse it for retries, for a flush on page unload or app backgrounding followed by normal delivery, and after a restart. Persist it with the queued record. If a restored record has no `insert_id`, assign one and persist it before sending.
+- **Same ID on every send.** Reuse it for retries, for a flush on page unload or app backgrounding followed by normal delivery, and after a restart. Persist it with the queued record. If a restored record has no `insert_id`, assign one and persist it before sending. If that write fails, send the record anyway: a possible duplicate is better than a lost event.
 - **Whole batches are safe to resend.** When a batch fails, some of its records may already be stored. Resend every record that is still queued with its original ID.
 
 The API drops a repeated `insert_id` for 7 days after it first stores it, separately for each environment and endpoint. A dropped repeat still returns `200`, so treat it as delivered. The API does not detect repeats sent after that window.

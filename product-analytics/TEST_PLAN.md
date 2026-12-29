@@ -185,7 +185,7 @@ Assert the IDs on the wire. A successful response from the mock server does not 
 
 ### Scenario: Stable ID Across Unload and Restart (Web/Mobile)
 - **Input:** Queue a record, trigger the page-unload or app-background flush, then deliver the queue normally. Separately, restart the client with a record still in persistent storage. Repeat with a stored record that has no `insert_id`, and fail its first delivery.
-- **Expectation:** Each record keeps one `insert_id` across all of its sends. The record stored without an ID gets one before its first send and keeps it after another restart.
+- **Expectation:** Each record keeps one `insert_id` across all of its sends. The record stored without an ID gets one before its first send and keeps it after another restart. If storage refuses to save that ID, the record is still sent.
 
 ### Scenario: Caller-Supplied ID (Server)
 - **Input:** Pass `insert_id` to each method and in a raw batch that also contains records with a missing and an empty `insert_id`.
