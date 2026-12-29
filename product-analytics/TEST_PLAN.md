@@ -170,3 +170,27 @@ Every SDK must implement these scenarios in its test suite. While implementation
 ### Scenario: Required Key Migration
 - **Input:** Deliver with an environment-bound Product Analytics key and no payload environment. Separately test the backend's rejection of an unbound legacy key without an environment.
 - **Expectation:** The bound key selects its environment. Surface rejection through normal API error handling. Never reinsert a deprecated environment value as a fallback. Report live backend persistence separately from mock-server checks.
+
+## 8. Retry Deduplication
+
+Assert the IDs on the wire. A successful response from the mock server does not prove that the backend dropped a repeat.
+
+### Scenario: Unique ID per Call
+- **Input:** Make two identical `track` calls, then call `identify` and `alias`.
+- **Expectation:** Each product record has a non-empty top-level `insert_id`, and all of them differ.
+
+### Scenario: Stable ID on Retry
+- **Input:** Queue several records. Fail the first request after the server has received it (dropped response, then separately a 5xx), then let the retry succeed. Server SDKs without automatic retries skip this scenario.
+- **Expectation:** Every retried record has the same `insert_id` as in the first request, including when the whole batch is resent.
+
+### Scenario: Stable ID Across Unload and Restart (Web/Mobile)
+- **Input:** Queue a record, trigger the page-unload or app-background flush, then deliver the queue normally. Separately, restart the client with a record still in persistent storage. Repeat with a stored record that has no `insert_id`, and fail its first delivery.
+- **Expectation:** Each record keeps one `insert_id` across all of its sends. The record stored without an ID gets one before its first send and keeps it after another restart.
+
+### Scenario: Caller-Supplied ID (Server)
+- **Input:** Pass `insert_id` to each method and in a raw batch that also contains records with a missing and an empty `insert_id`.
+- **Expectation:** Supplied IDs are sent unchanged, including those longer than 128 characters. Other records get a generated ID. Caller inputs remain unchanged. An `insert-id-too-long` response surfaces as a normal API error.
+
+### Scenario: Audience Mode
+- **Input:** Track in audience mode, including a raw record with an `insert_id` where supported.
+- **Expectation:** No record contains `insert_id`. `audience_raw_batch.json` covers the raw record.
